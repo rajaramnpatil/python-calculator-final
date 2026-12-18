@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Calculation reports | Calculator{% endblock %}
+{% block reports_current %}aria-current="page"{% endblock %}
+{% block card_class %}reports-card{% endblock %}
+{% block scripts %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/reports.css').path }}">
+<script src="{{ url_for('static', path='/js/reports.js').path }}" defer></script>
+{% endblock %}
+{% block content %}
+<div class="reports-heading">
+    <div>
+        <h1 id="page-title">Calculation reports</h1>
+        <p class="intro">Review statistics from your saved calculations.</p>
+    </div>
+    <div class="reports-account" id="reports-controls" hidden>
+        <span id="reports-username"></span>
+        <button id="reports-refresh" type="button" class="secondary-button report-button" disabled>Refresh report</button>
+        <button id="reports-logout" type="button" class="secondary-button report-button">Sign out</button>
+    </div>
+</div>
+
+<div id="reports-status" class="reports-status" role="status">Checking your session…</div>
+<p id="reports-error" class="notice error" role="alert" hidden></p>
+<a href="/login" id="reports-login" class="dashboard-link report-link" hidden>Sign in to view reports</a>
+
+<div id="reports-content" hidden>
+    <section aria-labelledby="summary-title">
+        <div class="report-section-heading">
+            <h2 id="summary-title">Overview</h2>
+            <span class="report-scope">All time</span>
+        </div>
+        <dl class="summary-grid">
+            <div class="metric metric-primary">
+                <dt>Total calculations</dt>
+                <dd id="report-total"></dd>
+            </div>
+            <div class="metric">
+                <dt>Average result</dt>
+                <dd id="report-average-result"></dd>
+            </div>
+            <div class="metric">
+                <dt>Minimum result</dt>
+                <dd id="report-minimum-result"></dd>
+            </div>
+            <div class="metric">
+                <dt>Maximum result</dt>
+                <dd id="report-maximum-result"></dd>
+            </div>
+            <div class="metric">
+                <dt>Average first operand</dt>
+                <dd id="report-average-a"></dd>
+            </div>
+            <div class="metric">
+                <dt>Average second operand</dt>
+                <dd id="report-average-b"></dd>
+            </div>
+        </dl>
+        <p id="report-empty" class="empty-report" hidden>No calculations yet. Add a calculation to see your statistics.</p>
+    </section>
+
+    <section class="distribution-panel" aria-labelledby="distribution-title">
+        <div class="report-section-heading">
+            <h2 id="distribution-title">Operation distribution</h2>
+            <span class="report-scope">Share of calculations</span>
+        </div>
+        <ul class="distribution-list">
+            {% for operation, label, symbol in [
+                ("add", "Add", "+"),
+                ("subtract", "Subtract", "−"),
+                ("multiply", "Multiply", "×"),
+                ("divide", "Divide", "÷")
+            ] %}
+            <li class="distribution-row">
+                <label for="report-meter-{{ operation }}" class="operation-label">
+                    <span class="operation-symbol operation-{{ operation }}" aria-hidden="true">{{ symbol }}</span>
+                    {{ label }}
+                </label>
+                <meter id="report-meter-{{ operation }}" class="operation-meter operation-{{ operation }}"
+                       min="0" max="1" value="0"></meter>
+                <span class="distribution-count" id="report-count-{{ operation }}"></span>
+                <span class="distribution-percent" id="report-percent-{{ operation }}"></span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <div class="report-footer">
+        <a class="dashboard-link report-link" href="/dashboard">Manage calculations</a>
+    </div>
+</div>
+{% endblock %}

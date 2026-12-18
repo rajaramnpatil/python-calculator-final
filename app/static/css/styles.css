@@ -81,7 +81,7 @@ a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
     font-weight: 650;
 }
 .dashboard-link:hover { background: #0c514a; }
-@media (max-width: 420px) {
+@media (max-width: 560px) {
     .header-inner { flex-wrap: wrap; justify-content: center; }
     nav { flex-wrap: wrap; justify-content: center; }
 }
