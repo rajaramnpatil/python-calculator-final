@@ -55,3 +55,14 @@ def calculation_dashboard(request: Request):
         name="dashboard.html",
         headers=PAGE_HEADERS,
     )
+
+
+@router.get("/reports", response_class=HTMLResponse)
+def reporting_page(request: Request):
+    """Render the private report shell; data is loaded through JWT-protected APIs."""
+
+    return templates.TemplateResponse(
+        request=request,
+        name="reports.html",
+        headers=PAGE_HEADERS,
+    )
