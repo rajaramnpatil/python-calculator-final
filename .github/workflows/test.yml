@@ -1,5 +1,5 @@
 
-name: Module 14 CI/CD
+name: Final Project CI/CD
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
           --health-retries=5
 
     env:
-      APP_NAME: FastAPI Calculator E2E Application
+      APP_NAME: FastAPI Calculator - Final Project
       APP_ENV: testing
       DEBUG: "false"
       LOG_LEVEL: INFO
@@ -156,8 +156,8 @@ jobs:
         with:
           push: true
           tags: |
-            rajaramnpatil/python-orm-calculation-e2e:latest
-            rajaramnpatil/python-orm-calculation-e2e:${{ github.sha }}
+            rajaramnpatil/python-calculator-final:latest
+            rajaramnpatil/python-calculator-final:${{ github.sha }}
           platforms: linux/amd64,linux/arm64
-          cache-from: type=registry,ref=rajaramnpatil/python-orm-calculation-e2e:cache
-          cache-to: type=registry,ref=rajaramnpatil/python-orm-calculation-e2e:cache,mode=max
+          cache-from: type=registry,ref=rajaramnpatil/python-calculator-final:cache
+          cache-to: type=registry,ref=rajaramnpatil/python-calculator-final:cache,mode=max
