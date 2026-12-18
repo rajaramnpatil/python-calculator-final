@@ -28,6 +28,7 @@ from app.database import get_engine
 from app.database_init import initialize_database
 from app.routes import calculation_router, user_router
 from app.routes.pages import router as page_router
+from app.routes.reporting import router as report_router
 
 
 logger = logging.getLogger(__name__)
@@ -149,3 +150,4 @@ def readiness_check(db: DatabaseSession):
 app.include_router(page_router)
 app.include_router(user_router)
 app.include_router(calculation_router)
+app.include_router(report_router)
