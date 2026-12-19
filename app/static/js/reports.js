@@ -20,6 +20,16 @@
         add: "Add", subtract: "Subtract", multiply: "Multiply", divide: "Divide"
     });
     const pageSizes = [5, 10, 20, 50];
+    const emptyFilters = Object.freeze({type: "", start_date: "", end_date: ""});
+    const filterFields = {
+        type: byId("report-filter-type"),
+        start_date: byId("report-start-date"),
+        end_date: byId("report-end-date")
+    };
+    const exportHint = "CSV contains all matching records (up to 10,000), not just this page.";
+    let appliedFilters = emptyFilters;
+    let filterBusy = true;
+    let reportReady = false;
     let historyPageSize = 10;
     let historyOffset = 0;
     let historyTotal = 0;
@@ -32,15 +42,127 @@
         }
     }
 
-    async function api(path, token) {
+    async function requestReport(path, token, accept = "application/json") {
         const response = await fetch(path, {
-            headers: {"Authorization": `Bearer ${token}`, "Accept": "application/json"},
+            headers: {"Authorization": `Bearer ${token}`, "Accept": accept},
             cache: "no-store"
         });
         if (!response.ok) {
             throw new ReportError(response.status);
         }
+        return response;
+    }
+
+    async function api(path, token) {
+        const response = await requestReport(path, token);
         return response.json();
+    }
+
+    function readFilters() {
+        return Object.fromEntries(
+            Object.entries(filterFields).map(([key, field]) => [key, field.value])
+        );
+    }
+
+    function hasDraftChanges() {
+        const draft = readFilters();
+        return Object.keys(appliedFilters).some(key => draft[key] !== appliedFilters[key]) ||
+            Object.values(filterFields).some(field => !field.validity.valid);
+    }
+
+    function updateExportButton() {
+        const pending = hasDraftChanges();
+        byId("report-export").disabled = filterBusy || !reportReady || pending;
+        byId("report-export-scope").textContent = pending
+            ? "Apply filters before downloading the CSV."
+            : exportHint;
+    }
+
+    function setFilterBusy(busy) {
+        filterBusy = busy;
+        for (const field of Object.values(filterFields)) {
+            field.disabled = busy;
+        }
+        byId("report-apply-filters").disabled = busy;
+        byId("report-reset-filters").disabled = busy;
+        updateExportButton();
+    }
+
+    function clearFilterError() {
+        const error = byId("report-filter-error");
+        error.textContent = "";
+        error.hidden = true;
+        for (const field of Object.values(filterFields)) {
+            field.removeAttribute("aria-invalid");
+        }
+    }
+
+    function rejectFilter(field, message) {
+        const error = byId("report-filter-error");
+        error.textContent = message;
+        error.hidden = false;
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+        return null;
+    }
+
+    function validatedFilters() {
+        clearFilterError();
+        const filters = readFilters();
+        if (filters.type && !operations.includes(filters.type)) {
+            return rejectFilter(filterFields.type, "Select a valid operation type.");
+        }
+        for (const key of ["start_date", "end_date"]) {
+            const value = filters[key];
+            if (!filterFields[key].validity.valid ||
+                    (value && !/^\d{4}-\d{2}-\d{2}$/.test(value))) {
+                return rejectFilter(filterFields[key], "Enter a valid date.");
+            }
+        }
+        if (filters.start_date && filters.end_date && filters.start_date > filters.end_date) {
+            return rejectFilter(filterFields.end_date, "End date must be on or after the start date.");
+        }
+        return Object.freeze(filters);
+    }
+
+    function reportURL(path, filters, pagination = {}) {
+        const params = new URLSearchParams(pagination);
+        for (const [key, value] of Object.entries(filters)) {
+            if (value !== "") {
+                params.set(key, value);
+            }
+        }
+        const query = params.toString();
+        return query ? `${path}?${query}` : path;
+    }
+
+    function filterDescription(filters) {
+        if (!filters.type && !filters.start_date && !filters.end_date) {
+            return "All time";
+        }
+        const operation = filters.type ? operationLabels[filters.type] : "All operations";
+        let range = "All time";
+        if (filters.start_date && filters.end_date) {
+            range = `${filters.start_date} to ${filters.end_date}`;
+        } else if (filters.start_date) {
+            range = `From ${filters.start_date}`;
+        } else if (filters.end_date) {
+            range = `Through ${filters.end_date}`;
+        }
+        return `${operation} · ${range}`;
+    }
+
+    function clearExportFeedback() {
+        for (const id of ["report-export-message", "report-export-error"]) {
+            byId(id).hidden = true;
+            byId(id).textContent = "";
+        }
+    }
+
+    function showExportFeedback(id, message) {
+        clearExportFeedback();
+        byId(id).textContent = message;
+        byId(id).hidden = false;
     }
 
     function formatMetric(value) {
@@ -68,6 +190,8 @@
     }
 
     function clearSummary() {
+        reportReady = false;
+        updateExportButton();
         clearHistory();
         byId("reports-content").hidden = true;
         byId("report-empty").hidden = true;
@@ -99,8 +223,15 @@
     }
 
     function showSignedOut(message) {
+        appliedFilters = emptyFilters;
+        historyOffset = 0;
+        byId("report-filter-form").reset();
+        clearFilterError();
+        clearExportFeedback();
         clearSummary();
         clearError();
+        setFilterBusy(true);
+        byId("report-filter-panel").hidden = true;
         byId("reports-controls").hidden = true;
         byId("reports-username").textContent = "";
         byId("reports-login").hidden = false;
@@ -128,23 +259,32 @@
                 summary.total === 0 ? 0 : count / summary.total
             );
         }
+        const filtered = Object.values(appliedFilters).some(Boolean);
+        byId("report-applied-scope").textContent = filterDescription(appliedFilters);
+        byId("report-empty").textContent = filtered
+            ? "No calculations match the applied filters."
+            : "No calculations yet. Add a calculation to see your statistics.";
         byId("report-empty").hidden = summary.total !== 0;
+        byId("report-history-empty").textContent = filtered
+            ? "No calculations match the applied filters."
+            : "No calculations to display.";
     }
 
-    function historyURL(limit, offset) {
-        const params = new URLSearchParams({limit: String(limit), offset: String(offset)});
-        return `/reports/history?${params}`;
+    function historyURL(limit, offset, filters) {
+        return reportURL("/reports/history", filters, {
+            limit: String(limit), offset: String(offset)
+        });
     }
 
-    async function loadHistory(token, limit, offset, isCurrent) {
-        let history = await api(historyURL(limit, offset), token);
+    async function loadHistory(token, limit, offset, filters, isCurrent) {
+        let history = await api(historyURL(limit, offset, filters), token);
 
         // A record may have been deleted since the last page was viewed.
         // Recover by moving to the last available page, or page one if empty.
         if (isCurrent() && offset > 0 && offset >= history.total) {
             const lastOffset = history.total === 0
                 ? 0 : Math.floor((history.total - 1) / limit) * limit;
-            history = await api(historyURL(limit, lastOffset), token);
+            history = await api(historyURL(limit, lastOffset, filters), token);
         }
         return history;
     }
@@ -193,9 +333,13 @@
         byId("report-history-scroll").hidden = !hasRows;
         byId("report-history-empty").hidden = hasRows;
         byId("report-page-size").value = String(historyPageSize);
-        byId("report-page-size").disabled = false;
-        byId("report-previous").disabled = historyOffset === 0;
-        byId("report-next").disabled = historyOffset + historyPageSize >= historyTotal;
+        setPagerBusy(false);
+    }
+
+    function setPagerBusy(busy) {
+        byId("report-page-size").disabled = busy;
+        byId("report-previous").disabled = busy || historyOffset === 0;
+        byId("report-next").disabled = busy || historyOffset + historyPageSize >= historyTotal;
     }
 
     function handleReportError(error) {
@@ -222,8 +366,11 @@
             return;
         }
 
+        const filters = appliedFilters;
         clearSummary();
         clearError();
+        clearExportFeedback();
+        setFilterBusy(true);
         byId("reports-username").textContent = "";
         byId("reports-login").hidden = true;
         byId("reports-controls").hidden = false;
@@ -236,17 +383,19 @@
                 return;
             }
             byId("reports-username").textContent = profile.username;
+            byId("report-filter-panel").hidden = false;
 
-            const summary = await api("/reports/summary", token);
+            const summary = await api(reportURL("/reports/summary", filters), token);
             if (!isCurrent()) {
                 return;
             }
-            const history = await loadHistory(token, historyPageSize, historyOffset, isCurrent);
+            const history = await loadHistory(token, historyPageSize, historyOffset, filters, isCurrent);
             if (!isCurrent()) {
                 return;
             }
             renderSummary(summary);
             renderHistory(history);
+            reportReady = true;
             byId("reports-content").hidden = false;
             hideStatus();
         } catch (error) {
@@ -256,6 +405,7 @@
             handleReportError(error);
         } finally {
             if (isCurrent()) {
+                setFilterBusy(false);
                 byId("reports-refresh").disabled = false;
             }
         }
@@ -274,15 +424,17 @@
 
         // Keep the summary and current rows in place while the next page loads.
         // Only the history endpoint is needed for a page change.
+        const filters = appliedFilters;
         clearError();
+        clearExportFeedback();
+        setFilterBusy(true);
         byId("report-history-panel").setAttribute("aria-busy", "true");
         byId("report-history-count").textContent = "Loading history…";
-        for (const id of ["reports-refresh", "report-page-size", "report-previous", "report-next"]) {
-            byId(id).disabled = true;
-        }
+        byId("reports-refresh").disabled = true;
+        setPagerBusy(true);
 
         try {
-            const history = await loadHistory(token, limit, offset, isCurrent);
+            const history = await loadHistory(token, limit, offset, filters, isCurrent);
             if (isCurrent()) {
                 renderHistory(history);
             }
@@ -293,10 +445,108 @@
         } finally {
             if (isCurrent()) {
                 byId("report-history-panel").setAttribute("aria-busy", "false");
+                setFilterBusy(false);
                 byId("reports-refresh").disabled = false;
             }
         }
     }
+
+    async function downloadReport() {
+        if (!reportReady || filterBusy || hasDraftChanges()) {
+            return;
+        }
+        const token = sessionStorage.getItem(auth.tokenKey);
+        const version = ++requestVersion;
+        const isCurrent = () => version === requestVersion &&
+            token === sessionStorage.getItem(auth.tokenKey);
+        if (!token) {
+            showSignedOut("Sign in to view your calculation reports.");
+            return;
+        }
+
+        // Capture the applied filters, not a potentially unsubmitted draft.
+        const filters = appliedFilters;
+        setFilterBusy(true);
+        setPagerBusy(true);
+        byId("reports-refresh").disabled = true;
+        showExportFeedback("report-export-message", "Preparing CSV…");
+
+        try {
+            const response = await requestReport(reportURL("/reports/export", filters), token, "text/csv");
+            if (!(response.headers.get("Content-Type") || "").startsWith("text/csv")) {
+                throw new Error("Unexpected export response type");
+            }
+            const blob = await response.blob();
+            if (!isCurrent()) {
+                return;
+            }
+
+            // The server generates the CSV; the browser uses a temporary URL.
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "calculation-report.csv";
+            document.body.append(link);
+            try {
+                link.click();
+            } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            showExportFeedback("report-export-message", "CSV download started.");
+        } catch (error) {
+            if (!isCurrent()) {
+                return;
+            }
+            if (error.status === 401) {
+                endSession("Your session has ended. Please sign in again.");
+            } else {
+                const message = error.status === 422
+                    ? "Unable to export. Narrow the filters to at most 10,000 records and try again."
+                    : error.status === 503
+                        ? "The service is temporarily unavailable. Please try again."
+                        : "Unable to download the CSV. Please try again.";
+                showExportFeedback("report-export-error", message);
+            }
+        } finally {
+            if (isCurrent()) {
+                setPagerBusy(false);
+                setFilterBusy(false);
+                byId("reports-refresh").disabled = false;
+            }
+        }
+    }
+
+    byId("report-filter-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (filterBusy) {
+            return;
+        }
+        const filters = validatedFilters();
+        if (filters !== null) {
+            appliedFilters = filters;
+            historyOffset = 0;
+            refreshReport();
+        }
+    });
+    byId("report-reset-filters").addEventListener("click", () => {
+        if (filterBusy) {
+            return;
+        }
+        byId("report-filter-form").reset();
+        clearFilterError();
+        appliedFilters = emptyFilters;
+        historyOffset = 0;
+        refreshReport();
+    });
+    for (const field of Object.values(filterFields)) {
+        field.addEventListener("input", () => {
+            clearFilterError();
+            clearExportFeedback();
+            updateExportButton();
+        });
+    }
+    byId("report-export").addEventListener("click", downloadReport);
 
     byId("reports-refresh").addEventListener("click", refreshReport);
     byId("report-page-size").addEventListener("change", (event) => {

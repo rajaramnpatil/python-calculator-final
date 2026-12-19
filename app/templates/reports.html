@@ -23,11 +23,49 @@
 <p id="reports-error" class="notice error" role="alert" hidden></p>
 <a href="/login" id="reports-login" class="dashboard-link report-link" hidden>Sign in to view reports</a>
 
+<section id="report-filter-panel" class="report-filter-panel" aria-labelledby="report-filter-title" hidden>
+    <h2 id="report-filter-title">Filter report</h2>
+    <form id="report-filter-form" novalidate>
+        <div class="filter-grid">
+            <div>
+                <label for="report-filter-type">Operation type</label>
+                <select id="report-filter-type" disabled>
+                    <option value="">All operations</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="divide">Divide</option>
+                </select>
+            </div>
+            <div>
+                <label for="report-start-date">Start date (UTC)</label>
+                <input id="report-start-date" type="date" min="0001-01-01" max="9999-12-31" disabled>
+            </div>
+            <div>
+                <label for="report-end-date">End date (UTC)</label>
+                <input id="report-end-date" type="date" min="0001-01-01" max="9999-12-31" disabled>
+            </div>
+        </div>
+        <p class="hint filter-hint">Both dates are inclusive. Leave either date blank for an open-ended range.</p>
+        <p id="report-filter-error" class="notice error" role="alert" hidden></p>
+        <div class="filter-actions">
+            <button type="submit" id="report-apply-filters" class="primary-button report-button" disabled>Apply filters</button>
+            <button type="button" id="report-reset-filters" class="secondary-button report-button" disabled>Reset filters</button>
+        </div>
+    </form>
+    <div class="report-export-bar">
+        <p id="report-export-scope" class="report-scope">CSV contains all matching records (up to 10,000), not just this page.</p>
+        <button type="button" id="report-export" class="secondary-button report-button" disabled>Download CSV</button>
+    </div>
+    <p id="report-export-message" class="notice success export-notice" role="status" hidden></p>
+    <p id="report-export-error" class="notice error export-notice" role="alert" hidden></p>
+</section>
+
 <div id="reports-content" hidden>
     <section aria-labelledby="summary-title">
         <div class="report-section-heading">
             <h2 id="summary-title">Overview</h2>
-            <span class="report-scope">All time</span>
+            <span id="report-applied-scope" class="report-scope" aria-live="polite">All time</span>
         </div>
         <dl class="summary-grid">
             <div class="metric metric-primary">

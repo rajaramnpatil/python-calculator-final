@@ -95,3 +95,28 @@ def test_report_history_shell(reporting_page_client):
         'id="reports-content" hidden',
     ]:
         assert marker in response.text
+
+
+def test_report_filter_and_export_shell(reporting_page_client):
+    """The HTML exposes controls, not private report data or credentials."""
+    response = reporting_page_client.get("/reports")
+    assert response.status_code == 200
+    for marker in [
+        'id="report-filter-panel"',
+        'aria-labelledby="report-filter-title" hidden',
+        'id="report-filter-form" novalidate',
+        'id="report-filter-type" disabled',
+        'id="report-start-date" type="date"',
+        'id="report-end-date" type="date"',
+        'id="report-apply-filters"',
+        'id="report-reset-filters"',
+        'id="report-export"',
+        'id="report-export-error"',
+        'id="report-applied-scope"',
+        'Download CSV',
+        'Both dates are inclusive',
+        'up to 10,000',
+    ]:
+        assert marker in response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "unsafe-inline" not in response.headers["Content-Security-Policy"]
