@@ -145,3 +145,84 @@
     .distribution-count { grid-column: 2; grid-row: 1; }
     .distribution-percent { grid-column: 3; grid-row: 1; }
 }
+
+.report-history-panel {
+    margin-top: 24px;
+    padding: 22px;
+    border: 1px solid #dfe5eb;
+    border-radius: 12px;
+    min-width: 0;
+}
+.reports-card { min-width: 0; }
+.history-order { margin: 5px 0 0; }
+.page-size-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.page-size-control label { margin: 0; white-space: nowrap; }
+.page-size-control select {
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--ink);
+    background: #fff;
+    font: inherit;
+}
+.page-size-control select:focus-visible,
+.report-history-scroll:focus-visible {
+    outline: 2px solid #168475;
+    outline-offset: 2px;
+}
+.report-history-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+#report-history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    text-align: left;
+}
+#report-history-table th {
+    color: var(--muted);
+    background: #f3f6fa;
+    font-size: 13px;
+    font-weight: 650;
+}
+#report-history-table th,
+#report-history-table td {
+    padding: 12px 10px;
+    border-bottom: 1px solid #e4eaf0;
+    vertical-align: top;
+}
+#report-history-table td {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+#report-history-table td:nth-child(5) {
+    color: var(--accent);
+    font-weight: 700;
+}
+#report-history-table th:last-child,
+#report-history-table td:last-child {
+    white-space: nowrap;
+}
+.report-pagination, .page-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.report-pagination { margin-top: 14px; }
+.report-pagination p { margin: 0; }
+.page-controls { gap: 8px; }
+.page-controls button:disabled { cursor: not-allowed; }
+@media (max-width: 520px) {
+    .report-history-panel { padding: 14px; }
+    #report-history-table { min-width: 640px; }
+    .report-pagination { align-items: flex-start; flex-direction: column; }
+}

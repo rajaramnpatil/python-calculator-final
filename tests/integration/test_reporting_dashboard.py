@@ -72,3 +72,26 @@ def test_report_shell_is_separate_from_protected_apis(reporting_page_client):
     assert "/reports" not in paths
     for path in ("/reports/summary", "/reports/history", "/reports/export"):
         assert paths[path]["get"]["security"] == [{"HTTPBearer": []}]
+
+
+def test_report_history_shell(reporting_page_client):
+    """Keep the table empty until an authenticated history response arrives."""
+    response = reporting_page_client.get("/reports")
+    assert response.status_code == 200
+    for marker in [
+        'id="report-history-panel"',
+        'id="report-history-table"',
+        'id="report-history-rows"></tbody>',
+        'id="report-page-size" disabled',
+        '<option value="5">5</option>',
+        '<option value="10" selected>10</option>',
+        '<option value="20">20</option>',
+        '<option value="50">50</option>',
+        'id="report-previous"',
+        'id="report-next"',
+        'id="report-history-count"',
+        'id="report-page-number"',
+        'Created (UTC)',
+        'id="reports-content" hidden',
+    ]:
+        assert marker in response.text
