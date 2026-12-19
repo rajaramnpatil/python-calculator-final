@@ -16,6 +16,13 @@
     const percentFormat = new Intl.NumberFormat("en-US", {
         style: "percent", maximumFractionDigits: 1
     });
+    const operationLabels = Object.freeze({
+        add: "Add", subtract: "Subtract", multiply: "Multiply", divide: "Divide"
+    });
+    const pageSizes = [5, 10, 20, 50];
+    let historyPageSize = 10;
+    let historyOffset = 0;
+    let historyTotal = 0;
     let requestVersion = 0;
 
     class ReportError extends Error {
@@ -47,7 +54,21 @@
         return numberFormat.format(value);
     }
 
+    function clearHistory() {
+        historyTotal = 0;
+        byId("report-history-panel").setAttribute("aria-busy", "false");
+        byId("report-history-rows").replaceChildren();
+        byId("report-history-scroll").hidden = true;
+        byId("report-history-empty").hidden = true;
+        byId("report-history-count").textContent = "";
+        byId("report-page-number").textContent = "";
+        byId("report-page-size").disabled = true;
+        byId("report-previous").disabled = true;
+        byId("report-next").disabled = true;
+    }
+
     function clearSummary() {
+        clearHistory();
         byId("reports-content").hidden = true;
         byId("report-empty").hidden = true;
         for (const id of Object.keys(metricFields)) {
@@ -108,7 +129,86 @@
             );
         }
         byId("report-empty").hidden = summary.total !== 0;
-        byId("reports-content").hidden = false;
+    }
+
+    function historyURL(limit, offset) {
+        const params = new URLSearchParams({limit: String(limit), offset: String(offset)});
+        return `/reports/history?${params}`;
+    }
+
+    async function loadHistory(token, limit, offset, isCurrent) {
+        let history = await api(historyURL(limit, offset), token);
+
+        // A record may have been deleted since the last page was viewed.
+        // Recover by moving to the last available page, or page one if empty.
+        if (isCurrent() && offset > 0 && offset >= history.total) {
+            const lastOffset = history.total === 0
+                ? 0 : Math.floor((history.total - 1) / limit) * limit;
+            history = await api(historyURL(limit, lastOffset), token);
+        }
+        return history;
+    }
+
+    function utcTimestamp(value) {
+        const date = new Date(value);
+        return Number.isFinite(date.getTime())
+            ? date.toISOString().slice(0, 19).replace("T", " ")
+            : "—";
+    }
+
+    function appendHistoryCell(row, value) {
+        const cell = document.createElement("td");
+        // Never interpret API values as HTML. Preserve the actual numeric value.
+        cell.textContent = String(value);
+        row.append(cell);
+    }
+
+    function renderHistory(history) {
+        historyPageSize = history.limit;
+        historyOffset = history.offset;
+        historyTotal = history.total;
+        const rows = byId("report-history-rows");
+        rows.replaceChildren();
+
+        for (const record of history.items) {
+            const row = document.createElement("tr");
+            row.dataset.calculationId = String(record.id);
+            for (const value of [
+                record.id, operationLabels[record.type] ?? record.type,
+                record.a, record.b, record.result, utcTimestamp(record.created_at)
+            ]) {
+                appendHistoryCell(row, value);
+            }
+            rows.append(row);
+        }
+
+        const hasRows = history.items.length > 0;
+        const pages = Math.ceil(historyTotal / historyPageSize);
+        const page = pages === 0 ? 0 : Math.floor(historyOffset / historyPageSize) + 1;
+        const first = hasRows ? historyOffset + 1 : 0;
+        const last = hasRows ? historyOffset + history.items.length : 0;
+        byId("report-history-count").textContent =
+            `Showing ${first}–${last} of ${historyTotal} calculations`;
+        byId("report-page-number").textContent = `Page ${page} of ${pages}`;
+        byId("report-history-scroll").hidden = !hasRows;
+        byId("report-history-empty").hidden = hasRows;
+        byId("report-page-size").value = String(historyPageSize);
+        byId("report-page-size").disabled = false;
+        byId("report-previous").disabled = historyOffset === 0;
+        byId("report-next").disabled = historyOffset + historyPageSize >= historyTotal;
+    }
+
+    function handleReportError(error) {
+        if (error.status === 401) {
+            endSession("Your session has ended. Please sign in again.");
+        } else {
+            clearSummary();
+            hideStatus();
+            byId("reports-error").textContent = error.status === 503
+                ? "The service is temporarily unavailable. Please try again."
+                : "Unable to load your calculation report. Please try again.";
+            byId("reports-error").hidden = false;
+        }
     }
 
     async function refreshReport() {
@@ -141,22 +241,19 @@
             if (!isCurrent()) {
                 return;
             }
+            const history = await loadHistory(token, historyPageSize, historyOffset, isCurrent);
+            if (!isCurrent()) {
+                return;
+            }
             renderSummary(summary);
+            renderHistory(history);
+            byId("reports-content").hidden = false;
             hideStatus();
         } catch (error) {
             if (!isCurrent()) {
                 return;
             }
-            if (error.status === 401) {
-                endSession("Your session has ended. Please sign in again.");
-            } else {
-                clearSummary();
-                hideStatus();
-                byId("reports-error").textContent = error.status === 503
-                    ? "The service is temporarily unavailable. Please try again."
-                    : "Unable to load your calculation report. Please try again.";
-                byId("reports-error").hidden = false;
-            }
+            handleReportError(error);
         } finally {
             if (isCurrent()) {
                 byId("reports-refresh").disabled = false;
@@ -164,7 +261,62 @@
         }
     }
 
+    async function navigateHistory(limit, offset) {
+        const token = sessionStorage.getItem(auth.tokenKey);
+        const version = ++requestVersion;
+        const isCurrent = () => version === requestVersion &&
+            token === sessionStorage.getItem(auth.tokenKey);
+
+        if (!token) {
+            showSignedOut("Sign in to view your calculation reports.");
+            return;
+        }
+
+        // Keep the summary and current rows in place while the next page loads.
+        // Only the history endpoint is needed for a page change.
+        clearError();
+        byId("report-history-panel").setAttribute("aria-busy", "true");
+        byId("report-history-count").textContent = "Loading history…";
+        for (const id of ["reports-refresh", "report-page-size", "report-previous", "report-next"]) {
+            byId(id).disabled = true;
+        }
+
+        try {
+            const history = await loadHistory(token, limit, offset, isCurrent);
+            if (isCurrent()) {
+                renderHistory(history);
+            }
+        } catch (error) {
+            if (isCurrent()) {
+                handleReportError(error);
+            }
+        } finally {
+            if (isCurrent()) {
+                byId("report-history-panel").setAttribute("aria-busy", "false");
+                byId("reports-refresh").disabled = false;
+            }
+        }
+    }
+
     byId("reports-refresh").addEventListener("click", refreshReport);
+    byId("report-page-size").addEventListener("change", (event) => {
+        const selected = Number(event.target.value);
+        if (!pageSizes.includes(selected)) {
+            event.target.value = String(historyPageSize);
+            return;
+        }
+        navigateHistory(selected, 0);
+    });
+    byId("report-previous").addEventListener("click", () => {
+        if (historyOffset > 0) {
+            navigateHistory(historyPageSize, Math.max(0, historyOffset - historyPageSize));
+        }
+    });
+    byId("report-next").addEventListener("click", () => {
+        if (historyOffset + historyPageSize < historyTotal) {
+            navigateHistory(historyPageSize, historyOffset + historyPageSize);
+        }
+    });
     byId("reports-logout").addEventListener("click", () => {
         endSession("Sign in to view your calculation reports.");
         window.location.assign("/login");

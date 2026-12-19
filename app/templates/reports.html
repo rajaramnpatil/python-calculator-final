@@ -84,6 +84,51 @@
         </ul>
     </section>
 
+    <section class="report-history-panel" id="report-history-panel" aria-labelledby="report-history-title">
+        <div class="report-section-heading report-history-heading">
+            <div>
+                <h2 id="report-history-title">Calculation history</h2>
+                <p class="report-scope history-order">Newest first · Created time in UTC</p>
+            </div>
+            <div class="page-size-control">
+                <label for="report-page-size">Rows per page</label>
+                <select id="report-page-size" disabled>
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                </select>
+            </div>
+        </div>
+
+        <p id="report-history-empty" class="empty-report" hidden>No calculations to display.</p>
+        <div class="report-history-scroll" id="report-history-scroll" role="region"
+             aria-label="Calculation history table" tabindex="0" hidden>
+            <table id="report-history-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Operation</th>
+                        <th scope="col">First operand</th>
+                        <th scope="col">Second operand</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">Created (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody id="report-history-rows"></tbody>
+            </table>
+        </div>
+
+        <div class="report-pagination">
+            <p id="report-history-count" class="report-scope" aria-live="polite"></p>
+            <div class="page-controls" aria-label="History pagination">
+                <button id="report-previous" type="button" class="secondary-button report-button" disabled>Previous</button>
+                <span id="report-page-number" class="report-scope"></span>
+                <button id="report-next" type="button" class="secondary-button report-button" disabled>Next</button>
+            </div>
+        </div>
+    </section>
+
     <div class="report-footer">
         <a class="dashboard-link report-link" href="/dashboard">Manage calculations</a>
     </div>
