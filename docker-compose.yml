@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: Dockerfile
     
-    image: ppython-calculator-final:local
+    image: python-calculator-final:local
     container_name: fastapi_calculator_final
 
     ports:
